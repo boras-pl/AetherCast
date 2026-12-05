@@ -513,6 +513,23 @@ pub struct MockProvider;
 
 ---
 
+### 4.3 Typed serde Structs Are Brittle Against API `null`s
+
+Open-Meteo (observed Dec 2026) inserts JSON `null`s *inside* array fields —
+not missing keys, but actual nulls mid-array: all `daily` fields of the last
+forecast day, plus the tail of `hourly`. A typed `Vec<f32>`/`Vec<i32>` struct
+fails the entire response, and reqwest surfaces it as the misleading
+`error decoding response body` — it reads like a network or decompression
+problem, but it is a schema problem. A generic `serde_json::Value` probe or
+curl masks it completely, because neither validates nulls.
+
+Pattern that fixes it: make array fields `Vec<Option<T>>` — this keeps every
+value array index-aligned with the `time` array (filtering nulls out of the
+value arrays would desync them from `time`!) — and skip `None` entries in the
+parse loops. Diagnostic shortcut: when the *same binary* succeeds early and
+fails later with zero code changes, suspect an upstream payload change first,
+not your own code.
+
 ## 5. General Best Practices
 
 ### 5.1 Start Simple, Then Iterate
@@ -704,7 +721,54 @@ unsafe { std::env::set_var("SLINT_ENABLE_EXPERIMENTAL_FEATURES", "1"); }
 
 ---
 
-## 7. Quick Reference Cheat Sheet
+## 7. Visual Overhaul: Hard-Won Layout & Platform Pitfalls (Dec 2026)
+
+The "Aether" theme pass and the Week-tab alignment bug hunt produced a handful of
+structural pitfalls that cost disproportionate time. Syntax-level gotchas live in
+AGENTS.md and sections 1/6; these are the ones that needed re-deriving from scratch.
+
+### 7.1 `for`/`if` Children Are Invisible to Size Calculation (Slint 1.18)
+
+Children created inside `for`/`if` are excluded from preferred-size computation
+before edition 1.19, so a `ListView` cannot measure its row delegates and squashes
+them to arbitrary heights — every column inside a row then misaligns against its
+neighbours. `min-height`/`preferred-height` on the row are not enough; the row must
+be pinned with an explicit fixed binding (`height: 78px;`).
+
+### 7.2 Leftover Space Distribution Makes Columns Content-Dependent
+
+Any elastic column (`horizontal-stretch: 1`) or `alignment: center` on a row layout
+shifts columns per row by an amount that depends on that row's text lengths — the
+classic "columns jitter by a few pixels between rows" symptom. The only deterministic
+pattern: every column fixed-width (`min-width == preferred-width`,
+`horizontal-stretch: 0`), exactly one invisible elastic spacer (`Rectangle` with
+`horizontal-stretch: 1`) absorbing the leftover space, and
+`alignment: LayoutAlignment.start` on the row.
+
+### 7.3 Nested Layout Columns Distribute Vertically Too
+
+A `VerticalLayout` column nested in a row `HorizontalLayout` inherits the row's
+leftover height and spreads its texts apart (a three-line "Rain / value / mm" column
+stretched across the whole row). Compact it with `vertical-stretch: 0` plus an
+explicit `alignment: LayoutAlignment.start` on the column itself.
+
+### 7.4 The Window Follows Content Preferred Size Until Resized
+
+Slint windows track the content's preferred size until the user resizes manually, so
+narrow tab content shrinks the window on every tab switch. Pin `min-width` equal to
+`preferred-width` so the width cannot follow the content.
+
+### 7.5 Windows Console Subsystem Spawns a Terminal Window
+
+Rust links Windows executables as console-subsystem binaries by default. Launched
+without a parent console (double-click), the OS allocates a conhost window *before*
+`main()` runs, and the tracing console layer prints into it — the app appears as
+"terminal plus app window". Fix: `#![cfg_attr(windows, windows_subsystem = "windows")]`;
+the file log layer keeps logs regardless, and starting from a terminal still shows
+console output. Linux allocates no terminal automatically, so the symptom is
+Windows-only.
+
+## 8. Quick Reference Cheat Sheet
 
 | Concept | Wrong | Correct |
 |---------|-------|---------|
@@ -731,7 +795,7 @@ unsafe { std::env::set_var("SLINT_ENABLE_EXPERIMENTAL_FEATURES", "1"); }
 
 ---
 
-## 8. Resources
+## 9. Resources
 
 - **Slint Documentation**: https://docs.slint.dev/
 - **Slint GitHub Examples**: https://github.com/slint-ui/slint/tree/master/examples

@@ -86,24 +86,37 @@ impl WeatherService for OpenMeteoProvider {
             let date = daily.time[i].parse::<NaiveDate>()
                 .map_err(|e| WeatherError::InvalidResponse(format!("Invalid date: {}", e)))?;
 
+            // Days whose core fields are null (missing model slots, e.g. the
+            // last forecast day) are skipped instead of poisoning the whole
+            // response decode.
+            let (Some(code), Some(tmax), Some(tmin)) = (
+                daily.weather_code.get(i).copied().flatten(),
+                daily.temperature_2m_max.get(i).copied().flatten(),
+                daily.temperature_2m_min.get(i).copied().flatten(),
+            ) else {
+                continue;
+            };
+
             let weather = WeatherData {
                 date,
                 temperature: Temperature {
-                    current: daily.temperature_2m_max[i],
-                    min: daily.temperature_2m_min[i],
-                    max: daily.temperature_2m_max[i],
+                    current: tmax,
+                    min: tmin,
+                    max: tmax,
                     unit: crate::models::weather::TemperatureUnit::Celsius,
                 },
                 pressure: daily_pressure.get(&date).copied().unwrap_or(1013.0),
-                wind_speed: daily.wind_speed_10m_max[i],
-                wind_direction: wind_direction_from_angle(daily.wind_direction_10m_dominant[i]),
+                wind_speed: daily.wind_speed_10m_max.get(i).copied().flatten().unwrap_or(0.0),
+                wind_direction: wind_direction_from_angle(
+                    daily.wind_direction_10m_dominant.get(i).copied().flatten().unwrap_or(0.0),
+                ),
                 humidity: daily_humidity.get(&date).copied().unwrap_or(50.0).round() as u8,
-                condition: wmo_code_to_condition(daily.weather_code[i]),
-                description: wmo_code_to_description(daily.weather_code[i]).to_string(),
-                icon_code: condition_to_icon(&wmo_code_to_condition(daily.weather_code[i])).to_string(),
-                feels_like: daily.apparent_temperature_max[i],
-                uv_index: Some(daily.uv_index_max[i]),
-                precipitation: daily.precipitation_sum[i],
+                condition: wmo_code_to_condition(code),
+                description: wmo_code_to_description(code).to_string(),
+                icon_code: condition_to_icon(&wmo_code_to_condition(code)).to_string(),
+                feels_like: daily.apparent_temperature_max.get(i).copied().flatten().unwrap_or(tmax),
+                uv_index: daily.uv_index_max.get(i).copied().flatten(),
+                precipitation: daily.precipitation_sum.get(i).copied().flatten().unwrap_or(0.0),
                 visibility: daily_visibility.get(&date).copied(),
             };
 
@@ -198,39 +211,44 @@ struct CurrentWeather {
     visibility: f32, // meters
 }
 
+// Array fields are `Option` per element: Open-Meteo inserts JSON nulls for
+// missing model slots (e.g. all daily fields of the last forecast day).
+// `Option` keeps every array index-aligned with `time`; the parse loops skip
+// `None`. Filtering nulls out of the value arrays would desync them from
+// `time`, so alignment must be preserved instead.
 #[derive(Debug, Deserialize)]
 struct DailyWeather {
     time: Vec<String>,
-    weather_code: Vec<i32>,
-    temperature_2m_max: Vec<f32>,
-    temperature_2m_min: Vec<f32>,
-    apparent_temperature_max: Vec<f32>,
-    apparent_temperature_min: Vec<f32>,
-    precipitation_sum: Vec<f32>,
-    wind_speed_10m_max: Vec<f32>,
-    wind_direction_10m_dominant: Vec<f32>,
-    uv_index_max: Vec<f32>,
+    weather_code: Vec<Option<i32>>,
+    temperature_2m_max: Vec<Option<f32>>,
+    temperature_2m_min: Vec<Option<f32>>,
+    apparent_temperature_max: Vec<Option<f32>>,
+    apparent_temperature_min: Vec<Option<f32>>,
+    precipitation_sum: Vec<Option<f32>>,
+    wind_speed_10m_max: Vec<Option<f32>>,
+    wind_direction_10m_dominant: Vec<Option<f32>>,
+    uv_index_max: Vec<Option<f32>>,
 }
 
 #[derive(Debug, Deserialize)]
 struct HourlyWeather {
     time: Vec<String>,
-    visibility: Vec<f32>, // meters
-    relative_humidity_2m: Vec<f32>,
-    pressure_msl: Vec<f32>, // hPa
+    visibility: Vec<Option<f32>>, // meters
+    relative_humidity_2m: Vec<Option<f32>>,
+    pressure_msl: Vec<Option<f32>>, // hPa
 }
 
 /// Extract the noon (12:00) value per day from hourly data.
 /// Open-Meteo doesn't provide visibility, pressure or humidity in the
 /// daily block, so midday hourly values serve as daily representatives.
-fn noon_values(times: &[String], values: &[f32]) -> HashMap<NaiveDate, f32> {
+fn noon_values(times: &[String], values: &[Option<f32>]) -> HashMap<NaiveDate, f32> {
     let mut map = HashMap::new();
     for (i, t) in times.iter().enumerate() {
         let Some((date_str, hour)) = t.split_once('T') else { continue };
         if !hour.starts_with("12") {
             continue;
         }
-        if let (Ok(date), Some(&v)) = (date_str.parse::<NaiveDate>(), values.get(i)) {
+        if let (Ok(date), Some(&Some(v))) = (date_str.parse::<NaiveDate>(), values.get(i)) {
             map.insert(date, v);
         }
     }
