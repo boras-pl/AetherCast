@@ -8,9 +8,12 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tracing_subscriber::{
-    EnvFilter,
+    fmt,
+    layer::SubscriberExt,
     util::SubscriberInitExt,
+    EnvFilter,
 };
 
 /// Initialize the global tracing subscriber.
@@ -25,18 +28,35 @@ pub fn init_logging(log_dir: &str, log_level: &str) -> Result<(), Box<dyn std::e
 
     let log_file_path = log_dir_path.join("app.log");
 
-    // Filter layer — controls log levels
+    // Filter — controls log levels for both layers
     let env_filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(log_level));
 
-    // Use a simple console layer
-    tracing_subscriber::fmt()
-        .with_env_filter(env_filter)
+    // Console layer
+    let console_layer = fmt::layer()
         .with_target(false)
         .with_thread_ids(true)
         .with_file(true)
         .with_line_number(true)
-        .with_writer(std::io::stdout)
+        .with_writer(std::io::stdout);
+
+    // File layer — append to app.log, plain text (no ANSI escapes)
+    let log_file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_file_path)?;
+    let file_layer = fmt::layer()
+        .with_target(false)
+        .with_thread_ids(true)
+        .with_file(true)
+        .with_line_number(true)
+        .with_ansi(false)
+        .with_writer(Arc::new(log_file));
+
+    tracing_subscriber::registry()
+        .with(env_filter)
+        .with(console_layer)
+        .with(file_layer)
         .init();
 
     tracing::info!(
