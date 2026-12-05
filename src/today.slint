@@ -2,31 +2,38 @@
 // SPDX-License-Identifier: MIT
 
 // Today Tab — Detailed weather display for today
+// Scrollable: content keeps its preferred size at any window height.
 
 import { WeatherIcon, InfoCard, HumidityBar } from "shared.slint";
 import { WeatherData } from "weather-data.slint";
+import { ScrollView } from "std-widgets.slint";
 
 export component TodayTab inherits Rectangle {
     in property<WeatherData> data;
 
     preferred-width: 0;
-    preferred-height: 0;
     vertical-stretch: 1;
+    background: @linear-gradient(180deg, #F6F9FC 0%, #EAF0F7 100%);
 
-    VerticalLayout {
-        spacing: 16px;
-        padding: 20px;
+    ScrollView {
         vertical-stretch: 1;
+
+        VerticalLayout {
+            spacing: 12px;
+            padding: 16px;
+            preferred-width: 0;
 
     HorizontalLayout {
-        spacing: 20px;
-        vertical-stretch: 1;
+        spacing: 16px;
 
-        WeatherIcon {
-            icon-code: data.icon-code;
-            large: true;
-            preferred-width: 140px;
-            preferred-height: 140px;
+        VerticalLayout {
+            alignment: LayoutAlignment.center;
+            WeatherIcon {
+                icon-code: data.icon-code;
+                large: true;
+                preferred-width: 140px;
+                preferred-height: 140px;
+            }
         }
 
         VerticalLayout {
@@ -90,5 +97,6 @@ export component TodayTab inherits Rectangle {
             subtitle: "km";
         }
     }
+        }
     }
 }

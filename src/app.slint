@@ -23,16 +23,53 @@ export component AppWindow inherits Window {
 
     preferred-width: 550px;
     preferred-height: 700px;
-    min-width: 400px;
+    // Min == preferred: Slint auto-follows content preferred size until the
+    // user resizes; without this floor, tab content (~340-420px wide) would
+    // shrink the window on every tab switch.
+    min-width: 550px;
     min-height: 500px;
+
+    background: @linear-gradient(180deg, #F6F9FC 0%, #EAF0F7 100%);
 
     VerticalLayout {
         spacing: 0;
         opacity: loading ? 0.5 : 1.0;
 
-        // Header
+        // Header — aether gradient with soft cloud orbs
         Rectangle {
-            background: rgb(33, 150, 243);
+            background: @linear-gradient(115deg, #42A5F5 0%, #5C6BC0 55%, #8E5AC8 100%);
+
+            // Decorative orbs (drawn under the header content)
+            Rectangle {
+                x: -50px;
+                y: -70px;
+                width: 180px;
+                height: 180px;
+                border-radius: 90px;
+                background: @radial-gradient(circle,
+                    rgba(255, 255, 255, 0.16) 0%,
+                    rgba(255, 255, 255, 0) 70%);
+            }
+            Rectangle {
+                x: parent.width - 200px;
+                y: -40px;
+                width: 260px;
+                height: 260px;
+                border-radius: 130px;
+                background: @radial-gradient(circle,
+                    rgba(255, 255, 255, 0.12) 0%,
+                    rgba(255, 255, 255, 0) 70%);
+            }
+            Rectangle {
+                x: parent.width * 0.45;
+                y: parent.height - 30px;
+                width: 120px;
+                height: 120px;
+                border-radius: 60px;
+                background: @radial-gradient(circle,
+                    rgba(255, 255, 255, 0.10) 0%,
+                    rgba(255, 255, 255, 0) 70%);
+            }
 
             HorizontalLayout {
                 padding-left: 16px;
@@ -50,21 +87,40 @@ export component AppWindow inherits Window {
 
                 Rectangle { background: transparent; }
 
-                Text {
-                    text: "v0.1.0";
-                    font-size: 12px;
-                    color: white;
-                    opacity: 0.7;
-                    horizontal-alignment: center;
+                // Version chip
+                Rectangle {
+                    preferred-width: 58px;
+                    preferred-height: 22px;
+                    border-radius: 11px;
+                    background: rgba(255, 255, 255, 0.18);
+                    border-width: 1px;
+                    border-color: rgba(255, 255, 255, 0.25);
+
+                    Text {
+                        text: "v0.1.0";
+                        font-size: 12px;
+                        color: white;
+                        opacity: 0.85;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
 
+                // Refresh button — frosted circle
                 Rectangle {
                     width: 36px;
                     height: 36px;
-                    border-radius: 8px;
-                    background: rgb(255, 255, 255);
+                    border-radius: 18px;
+                    background: refresh-area.has-hover
+                        ? rgba(255, 255, 255, 0.40)
+                        : rgba(255, 255, 255, 0.22);
 
-                    TouchArea {
+                    animate background {
+                        duration: 150ms;
+                        easing: ease-out;
+                    }
+
+                    refresh-area := TouchArea {
                         clicked => { refresh_weather(); }
                         enabled: !loading;
                     }
@@ -72,7 +128,7 @@ export component AppWindow inherits Window {
                     Text {
                         text: "\u{27F3}";
                         font-size: 18px;
-                        color: rgb(33, 150, 243);
+                        color: white;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -80,13 +136,15 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Tab Bar
+        // Tab Bar — floating pills on the page background
         Rectangle {
-            background: rgb(255, 255, 255);
+            background: transparent;
 
             HorizontalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
                 spacing: 0;
 
                 TabButton {
@@ -112,13 +170,20 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Error Banner
-        Rectangle {
-            visible: error-message != "";
-            background: rgb(255, 235, 238);
+        // Error Banner — soft red gradient with left accent
+        if error-message != "" : Rectangle {
+            background: @linear-gradient(90deg, #FFF5F5 0%, #FFE0E0 100%);
+
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: 4px;
+                height: parent.height;
+                background: rgb(239, 83, 80);
+            }
 
             HorizontalLayout {
-                padding-left: 16px;
+                padding-left: 20px;
                 padding-right: 16px;
                 padding-top: 8px;
                 padding-bottom: 8px;
@@ -134,20 +199,35 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Loading Overlay
-        Rectangle {
-            visible: loading;
-            background: rgb(255, 255, 255);
-            opacity: 0.8;
+        // Loading Overlay — frosted tint + card
+        if loading : Rectangle {
+            background: rgba(240, 244, 249, 0.82);
+
             HorizontalLayout {
                 alignment: LayoutAlignment.center;
                 horizontal-stretch: 1;
-                spacing: 12px;
-                LoadingSpinner { preferred-width: 48px; preferred-height: 48px; }
-                Text {
-                    text: "Loading weather data...";
-                    font-size: 14px;
-                    color: rgb(117, 117, 117);
+
+                Rectangle {
+                    preferred-width: 280px;
+                    preferred-height: 72px;
+                    border-radius: 20px;
+                    background: white;
+                    border-width: 1px;
+                    border-color: #E4E9F2;
+
+                    HorizontalLayout {
+                        alignment: LayoutAlignment.center;
+                        padding: 14px;
+                        spacing: 14px;
+
+                        LoadingSpinner { preferred-width: 44px; preferred-height: 44px; }
+                        Text {
+                            text: "Loading weather data...";
+                            font-size: 14px;
+                            color: rgb(120, 144, 156);
+                            vertical-alignment: center;
+                        }
+                    }
                 }
             }
         }

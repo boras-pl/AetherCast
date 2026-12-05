@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // Shared components used across all tabs
+//
+// Visual design system ("Aether" sky theme):
+//   header gradient  @linear-gradient(115deg, #42A5F5, #5C6BC0, #8E5AC8)
+//   page gradient    @linear-gradient(180deg, #F6F9FC, #EAF0F7)
+//   card surface     @linear-gradient(180deg, #FFFFFF, #F7FAFE), border #E4E9F2
+//   ink #263238 · secondary #78909C · muted #90A4AE · accent #1565C0
 
 export component WeatherIcon inherits Rectangle {
     in property<string> icon-code;
@@ -9,8 +15,22 @@ export component WeatherIcon inherits Rectangle {
 
     width: large ? 120px : 48px;
     height: large ? 120px : 48px;
-    border-radius: 24px;
+    border-radius: self.width / 2;
     background: icon-color(icon-code);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.35);
+
+    // Glassy highlight — soft white glow toward the upper-left
+    Rectangle {
+        x: parent.width * 0.10;
+        y: parent.height * 0.08;
+        width: parent.width * 0.55;
+        height: parent.height * 0.55;
+        background: @radial-gradient(circle,
+            rgba(255, 255, 255, 0.55) 0%,
+            rgba(255, 255, 255, 0.12) 55%,
+            rgba(255, 255, 255, 0) 100%);
+    }
 
     Text {
         text: icon-emoji(icon-code);
@@ -54,32 +74,59 @@ export component InfoCard inherits Rectangle {
     in property<string> subtitle: "";
 
     preferred-width: 0;
-    preferred-height: 80px;
-    background: rgb(255, 255, 255);
-    border-radius: 12px;
-    border-width: 1px;
-    border-color: rgb(232, 234, 236);
+    preferred-height: 76px;
+    // Min == preferred: the card never squashes, so ScrollView's
+    // content-height (derived from layout minimums) stays truthful.
+    min-height: 76px;
+    // Root stays transparent; the face + shadow are children so the
+    // shadow can bleed softly outside the card bounds.
+    background: transparent;
 
-    VerticalLayout {
-        padding: 12px;
-        spacing: 2px;
-        Text {
-            text: title;
-            font-size: 11px;
-            color: rgb(158, 158, 158);
-        }
-        Text {
-            text: value;
-            font-size: 20px;
-            font-weight: FontWeight.bold;
-            color: rgb(33, 33, 33);
-        }
-        if subtitle != "" :
+    // Soft ambient shadow (radial blob peeking out below the card)
+    Rectangle {
+        x: 8px;
+        y: 5px;
+        width: parent.width - 16px;
+        height: parent.height + 2px;
+        border-radius: 16px;
+        background: @radial-gradient(circle,
+            rgba(38, 50, 56, 0.16) 0%,
+            rgba(38, 50, 56, 0.06) 55%,
+            rgba(38, 50, 56, 0) 100%);
+    }
+
+    // Card face
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        border-radius: 16px;
+        background: @linear-gradient(180deg, #FFFFFF 0%, #F7FAFE 100%);
+        border-width: 1px;
+        border-color: #E4E9F2;
+
+        VerticalLayout {
+            padding: 10px;
+            spacing: 2px;
             Text {
-                text: subtitle;
+                text: title;
                 font-size: 11px;
-                color: rgb(158, 158, 158);
+                color: rgb(144, 164, 174);
             }
+            Text {
+                text: value;
+                font-size: 18px;
+                font-weight: FontWeight.bold;
+                color: rgb(38, 50, 56);
+            }
+            if subtitle != "" :
+                Text {
+                    text: subtitle;
+                    font-size: 11px;
+                    color: rgb(144, 164, 174);
+                }
+        }
     }
 }
 
@@ -88,24 +135,36 @@ export component HumidityBar inherits Rectangle {
 
     preferred-width: 0;
     preferred-height: 30px;
-    background: rgb(255, 255, 255);
-    border-radius: 12px;
+    border-radius: 15px;
+    background: @linear-gradient(90deg, #FFFFFF 0%, #E8F4FE 100%);
     border-width: 1px;
-    border-color: rgb(232, 234, 236);
+    border-color: #E4E9F2;
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 12px;
-        spacing: 12px;
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 10px;
         alignment: start;
         Text { text: "\u{1F4A7}"; font-size: 16px; }
-        Text { text: "Humidity"; font-size: 13px; color: rgb(117, 117, 117); }
-        Rectangle { background: transparent; }
+        Text { text: "Humidity"; font-size: 13px; color: rgb(120, 144, 156); }
+        // Decorative moisture strip in the flexible slot
+        Rectangle {
+            background: transparent;
+            HorizontalLayout {
+                alignment: LayoutAlignment.center;
+                Rectangle {
+                    width: 56px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: @linear-gradient(90deg, #81D4FA 0%, #42A5F5 100%);
+                }
+            }
+        }
         Text {
             text: percentage;
             font-size: 16px;
             font-weight: FontWeight.bold;
-            color: rgb(33, 150, 243);
+            color: rgb(30, 136, 229);
         }
     }
 }
@@ -117,23 +176,41 @@ export component TabButton inherits Rectangle {
 
     preferred-width: 0;
     preferred-height: 40px;
-    background: is-active ? rgb(33, 150, 243) : transparent;
+    background: transparent;
 
+    // Pill face, inset so neighbouring pills get breathing room
     Rectangle {
-        width: parent.width;
-        height: is-active ? 3px : 0px;
-        background: is-active ? rgb(33, 150, 243) : transparent;
+        x: 4px;
+        y: 3px;
+        width: parent.width - 8px;
+        height: parent.height - 6px;
+        border-radius: 16px;
+        background: root.is-active
+            ? rgba(255, 255, 255, 0.97)
+            : (ta.has-hover ? rgba(33, 150, 243, 0.10) : transparent);
+        border-width: 1px;
+        border-color: root.is-active
+            ? rgba(66, 165, 245, 0.45)
+            : transparent;
+        opacity: ta.pressed ? 0.7 : 1.0;
+
+        animate background, border-color, opacity {
+            duration: 160ms;
+            easing: ease-out;
+        }
     }
 
-    TouchArea {
+    ta := TouchArea {
         clicked => { root.clicked(); }
     }
 
     Text {
-        text: text;
+        text: root.text;
         font-size: 14px;
-        font-weight: is-active ? FontWeight.bold : FontWeight.normal;
-        color: is-active ? white : rgb(117, 117, 117);
+        font-weight: root.is-active ? FontWeight.bold : FontWeight.normal;
+        color: root.is-active
+            ? rgb(21, 101, 192)
+            : (ta.has-hover ? rgb(84, 110, 122) : rgb(120, 144, 156));
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -144,5 +221,10 @@ export component LoadingSpinner inherits Rectangle {
     preferred-height: 40px;
     border-radius: 20px;
     border-width: 3px;
-    border-color: rgb(232, 234, 236);
+    border-color: rgba(33, 150, 243, 0.25);
+    // Glassy orb core
+    background: @radial-gradient(circle,
+        rgba(179, 229, 252, 0.95) 0%,
+        rgba(33, 150, 243, 0.40) 55%,
+        rgba(124, 77, 255, 0.18) 100%);
 }

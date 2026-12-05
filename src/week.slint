@@ -1,9 +1,9 @@
 // Copyright © 2026 AetherCast Contributors
 // SPDX-License-Identifier: MIT
 
-// Week Tab — Scrollable 7-day forecast cards
+// Week Tab — Scrollable forecast cards
 
-import { WeatherIcon, InfoCard } from "shared.slint";
+import { WeatherIcon } from "shared.slint";
 import { WeatherData } from "weather-data.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -13,17 +13,27 @@ export component WeekTab inherits Rectangle {
     preferred-width: 0;
     preferred-height: 0;
     vertical-stretch: 1;
+    background: @linear-gradient(180deg, #F6F9FC 0%, #EAF0F7 100%);
 
     VerticalLayout {
         spacing: 8px;
         padding: 16px;
         vertical-stretch: 1;
 
+        // Title with gradient accent underline
         Text {
             text: "\{week-data.length}-Day Forecast";
             font-size: 18px;
             font-weight: FontWeight.bold;
-            color: rgb(33, 33, 33);
+            color: rgb(38, 50, 56);
+            vertical-stretch: 0;
+        }
+        Rectangle {
+            width: 44px;
+            height: 4px;
+            border-radius: 2px;
+            background: @linear-gradient(90deg, #42A5F5 0%, #8E5AC8 100%);
+            vertical-stretch: 0;
         }
 
         ListView {
@@ -31,59 +41,134 @@ export component WeekTab inherits Rectangle {
             for day in week-data :
                 Rectangle {
                     preferred-width: 0;
-                    preferred-height: 70px;
-                    background: rgb(255, 255, 255);
-                    border-radius: 12px;
+                    preferred-height: 78px;
+                    // Slint 1.18 excludes `for`-children from preferred-size
+                    // computation, so ListView can squash these rows; an
+                    // explicit height binding pins them as fixed-size.
+                    height: 78px;
+                    min-height: 78px;
+                    border-radius: 14px;
+                    background: @linear-gradient(180deg, #FFFFFF 0%, #F8FAFE 100%);
                     border-width: 1px;
-                    border-color: rgb(232, 234, 236);
+                    border-color: #E8EDF4;
+
+                    animate border-color {
+                        duration: 150ms;
+                        easing: ease-out;
+                    }
+
+                    day-row := TouchArea {
+                    }
+
+                    // Hover glow on the border
+                    states [
+                        hovered when day-row.has-hover : {
+                            border-color: rgb(144, 164, 240);
+                        }
+                    ]
 
                     HorizontalLayout {
                         spacing: 16px;
-                        alignment: LayoutAlignment.center;
+                        // `center` would spread each row's leftover space
+                        // around the columns (leftover depends on the
+                        // condition text length) -> per-row column jitter.
+                        // `start` + the stretchy condition column keeps
+                        // columns at identical x in every row.
+                        alignment: LayoutAlignment.start;
 
                         Text {
                             text: day.date;
                             font-size: 14px;
                             font-weight: FontWeight.bold;
-                            color: rgb(33, 33, 33);
-                            preferred-width: 80px;
+                            color: rgb(38, 50, 56);
+                            // Fixed column: min == pref stops the column
+                            // width from tracking the text's natural width
+                            preferred-width: 84px;
+                            min-width: 84px;
+                            horizontal-stretch: 0;
                         }
 
                         WeatherIcon {
                             icon-code: day.icon-code;
                             preferred-width: 40px;
                             preferred-height: 40px;
+                            horizontal-stretch: 0;
                         }
 
                         Text {
                             text: day.condition;
                             font-size: 13px;
-                            color: rgb(117, 117, 117);
+                            color: rgb(120, 144, 156);
+                            // Fixed column: no stretch anywhere except the
+                            // temps column, so no layout distribution can
+                            // move columns per row
+                            preferred-width: 110px;
+                            min-width: 110px;
+                            horizontal-stretch: 0;
+                        }
+
+                        // Invisible elastic spacer: absorbs all leftover
+                        // width so every column keeps a constant x in every
+                        // row, independent of text lengths
+                        Rectangle {
+                            background: transparent;
                             horizontal-stretch: 1;
                         }
 
-                        InfoCard {
-                            title: "Rain";
-                            value: day.precipitation;
-                            subtitle: "mm";
+                        // Flat rain column (no nested card: its min-height
+                        // would overflow squashed rows and misalign them)
+                        VerticalLayout {
+                            spacing: 1px;
                             preferred-width: 70px;
+                            min-width: 70px;
+                            horizontal-stretch: 0;
+                            // Without an explicit alignment the leftover
+                            // row height is spread between the three texts
+                            // (Rain / value / mm); `start` keeps them
+                            // compact and top-aligned like the other columns
+                            vertical-stretch: 0;
+                            alignment: LayoutAlignment.start;
+                            Text {
+                                text: "Rain";
+                                font-size: 11px;
+                                color: rgb(144, 164, 174);
+                                vertical-stretch: 0;
+                            }
+                            Text {
+                                text: day.precipitation;
+                                font-size: 14px;
+                                font-weight: FontWeight.bold;
+                                color: rgb(38, 50, 56);
+                                vertical-stretch: 0;
+                            }
+                            Text {
+                                text: "mm";
+                                font-size: 11px;
+                                color: rgb(144, 164, 174);
+                                vertical-stretch: 0;
+                            }
                         }
 
                         HorizontalLayout {
                             spacing: 8px;
-                            preferred-width: 80px;
+                            // The single flexible column: absorbs leftover
+                            // width, text stays end-anchored at a constant
+                            // right edge in every row
+                            preferred-width: 115px;
+                            min-width: 115px;
+                            horizontal-stretch: 0;
                             alignment: LayoutAlignment.end;
 
                             Text {
                                 text: day.temp-min;
                                 font-size: 13px;
-                                color: rgb(100, 100, 100);
+                                color: rgb(144, 164, 174);
                             }
                             Text {
                                 text: day.temp-max;
                                 font-size: 14px;
                                 font-weight: FontWeight.bold;
-                                color: rgb(33, 33, 33);
+                                color: rgb(38, 50, 56);
                             }
                         }
                     }

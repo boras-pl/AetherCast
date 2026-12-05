@@ -15,7 +15,7 @@ Single binary, no workspace. Slint UI files live directly in `src/`.
 src/
 ├── main.rs                 # Entry point, provider chain, Slint bindings
 ├── app.slint               # Main window: header, tab bar, if-based tab switching
-├── today.slint             # Today tab (Rectangle → VerticalLayout)
+├── today.slint             # Today tab (Rectangle → ScrollView → VerticalLayout)
 ├── tomorrow.slint          # Tomorrow tab (inherits TodayTab)
 ├── week.slint              # Week tab (Rectangle → VerticalLayout → ListView)
 ├── about.slint             # About tab (Rectangle → ScrollView → VerticalLayout)
@@ -29,7 +29,44 @@ src/
 
 Tab switching uses `if` conditional elements (stable Slint feature) — false branches are removed from the layout entirely, so no leftover space.
 
+## Visual Design System ("Aether" sky theme)
+
+- Header: `@linear-gradient(115deg, #42A5F5 0%, #5C6BC0 55%, #8E5AC8 100%)` plus decorative
+  radial "cloud orbs" (semi-transparent white circles) drawn under the header content.
+- Page background: `@linear-gradient(180deg, #F6F9FC 0%, #EAF0F7 100%)` on the Window and every tab root.
+- Cards: face = `@linear-gradient(180deg, #FFFFFF 0%, #F7FAFE 100%)`, border `#E4E9F2`, radius 16px;
+  soft shadow = radial-gradient blob child drawn *behind* the face (root Rectangle stays transparent
+  so the blob can bleed outside the bounds).
+- Ink `#263238`, secondary `#78909C` / muted `#90A4AE`, accent `#1565C0`.
+- Tabs are pills: inset face rectangle inside each TabButton, hover/press states read from
+  `TouchArea` (`ta.has-hover`, `ta.pressed`), with `animate` on background/border/opacity.
+- Today/Tomorrow and About tabs scroll (ScrollView); Week uses ListView.
+- Error banner and loading overlay are `if` conditional elements (never `visible:` — see gotchas).
+- The window auto-follows content preferred size until the user resizes it, so keep
+  `min-width` equal to `preferred-width` (550px): narrow tab content (~340-420px) would
+  otherwise shrink the window on every tab switch.
+
 ## Slint Gotchas (High Cost When Missed)
+
+- **Gradient macros need the `@` prefix**: `@linear-gradient(115deg, #42A5F5 0%, ...)`,
+  `@radial-gradient(circle, ...)` — only the `circle` shape is supported (no `ellipse`), and
+  `at x y` gradient positions reject percentages.
+- **Layout children stretch by default**: pin `vertical-stretch: 0` on Texts/Rectangles that must
+  keep their preferred height, or extra layout space inflates them (shows up as mysterious gaps).
+- **ScrollView `content-height` defaults to the layout *minimum***: components inside need
+  `min-height` equal to their preferred height, or content squashes instead of scrolling.
+- **ListView squashes its rows**: give row rectangles an explicit `min-height`, and don't nest
+  components that carry a `min-height` (e.g. InfoCard) inside rows — they overflow the squashed
+  row and misalign that row's columns against its neighbours.
+- **Percentages only work on width/height/preferred-width/preferred-height**; for x/y use
+  `parent.width * 0.1` style multiplication.
+- **TouchArea**: `pressed` and `has-hover` are properties, not callbacks; id shorthand is
+  `ta := TouchArea { ... }` (`id: ta;` inside TouchArea fails to compile).
+- **Layout elements have no `background`/`border-radius`**; `Rectangle` has no
+  `horizontal-alignment`/`vertical-alignment` (Text-only).
+- **Components in the same file must be declared before use** — put helper components on top.
+- **Transforms** (`transform-rotation`, `transform-scale`, `transform-origin`) exist but are
+  unavailable on the software renderer (we use femtovg, so they work here).
 
 - **Avoid experimental Slint features** (`match`, `interfaces`) — they need `SLINT_ENABLE_EXPERIMENTAL_FEATURES=1` and carry no stability guarantees; stable `if` conditionals cover tab switching.
 - **Never use `vertical-stretch: 1` on the inner `VerticalLayout` of a `ScrollView`** — it pins content to the viewport, removing scroll.
@@ -74,7 +111,6 @@ Tab switching uses `if` conditional elements (stable Slint feature) — false br
 
 - Test coverage is minimal: only 2 unit tests in `config/app_config.rs` (`tempfile` is the only dev-dependency).
 - No `.desktop` file for Linux desktop integration.
-- Dead `padding` declarations on `Rectangle` in `app.slint` / `shared.slint` — ignored by Slint, produce build warnings.
 
 ## CI
 

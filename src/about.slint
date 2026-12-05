@@ -6,9 +6,47 @@
 import { InfoCard } from "shared.slint";
 import { ScrollView } from "std-widgets.slint";
 
+// Gradient hairline divider
+component SectionDivider inherits Rectangle {
+    height: 1px;
+    background: @linear-gradient(90deg,
+        rgba(203, 213, 225, 0) 0%,
+        rgb(203, 213, 225) 50%,
+        rgba(203, 213, 225, 0) 100%);
+}
+
+// Section heading with gradient accent bar
+component SectionTitle inherits Rectangle {
+    in property<string> text;
+    preferred-height: 22px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: LayoutAlignment.start;
+
+        Rectangle {
+            width: 4px;
+            height: 18px;
+            border-radius: 2px;
+            background: @linear-gradient(180deg, #42A5F5 0%, #8E5AC8 100%);
+            vertical-stretch: 0;
+        }
+
+        Text {
+            text: root.text;
+            font-size: 16px;
+            font-weight: FontWeight.bold;
+            color: rgb(55, 71, 79);
+            vertical-alignment: center;
+        }
+    }
+}
+
 export component AboutTab inherits Rectangle {
     preferred-width: 0;
     vertical-stretch: 1;
+    background: @linear-gradient(180deg, #F6F9FC 0%, #EAF0F7 100%);
 
     ScrollView {
         vertical-stretch: 1;
@@ -18,11 +56,37 @@ export component AboutTab inherits Rectangle {
             padding: 20px;
             preferred-width: 0;
 
+        // Hero — glassy orb + title
         HorizontalLayout {
             spacing: 16px;
             alignment: LayoutAlignment.center;
 
-            Text { text: "\u{1F324}"; font-size: 40px; }
+            Rectangle {
+                width: 88px;
+                height: 88px;
+                border-radius: 44px;
+                background: @linear-gradient(135deg, #42A5F5 0%, #8E5AC8 100%);
+                border-width: 2px;
+                border-color: rgba(255, 255, 255, 0.45);
+
+                Rectangle {
+                    x: parent.width * 0.10;
+                    y: parent.height * 0.08;
+                    width: parent.width * 0.55;
+                    height: parent.height * 0.55;
+                    background: @radial-gradient(circle,
+                        rgba(255, 255, 255, 0.5) 0%,
+                        rgba(255, 255, 255, 0.1) 55%,
+                        rgba(255, 255, 255, 0) 100%);
+                }
+
+                Text {
+                    text: "\u{1F324}";
+                    font-size: 40px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
 
             VerticalLayout {
                 spacing: 2px;
@@ -30,27 +94,21 @@ export component AboutTab inherits Rectangle {
                     text: "AetherCast";
                     font-size: 24px;
                     font-weight: FontWeight.bold;
-                    color: rgb(33, 33, 33);
+                    color: rgb(38, 50, 56);
+                    vertical-stretch: 0;
                 }
                 Text {
                     text: "Version 0.1.0";
                     font-size: 13px;
-                    color: rgb(158, 158, 158);
+                    color: rgb(144, 164, 174);
+                    vertical-stretch: 0;
                 }
             }
         }
 
-        Rectangle {
-            height: 1px;
-            background: rgb(232, 234, 236);
-        }
+        SectionDivider {}
 
-        Text {
-            text: "Technologies";
-            font-size: 16px;
-            font-weight: FontWeight.bold;
-            color: rgb(33, 33, 33);
-        }
+        SectionTitle { text: "Technologies"; }
 
         InfoCard {
             title: "Language";
@@ -83,17 +141,9 @@ export component AboutTab inherits Rectangle {
             subtitle: "Date and time library";
         }
 
-        Rectangle {
-            height: 1px;
-            background: rgb(232, 234, 236);
-        }
+        SectionDivider {}
 
-        Text {
-            text: "Weather Data Providers";
-            font-size: 16px;
-            font-weight: FontWeight.bold;
-            color: rgb(33, 33, 33);
-        }
+        SectionTitle { text: "Weather Data Providers"; }
 
         InfoCard {
             title: "Primary";
@@ -126,17 +176,9 @@ export component AboutTab inherits Rectangle {
             subtitle: "Sample data for testing";
         }
 
-        Rectangle {
-            height: 1px;
-            background: rgb(232, 234, 236);
-        }
+        SectionDivider {}
 
-        Text {
-            text: "Credits & Links";
-            font-size: 16px;
-            font-weight: FontWeight.bold;
-            color: rgb(33, 33, 33);
-        }
+        SectionTitle { text: "Credits & Links"; }
 
         InfoCard {
             title: "Slint";
@@ -152,13 +194,13 @@ export component AboutTab inherits Rectangle {
         Text {
             text: "AetherCast © 2026 — MIT License";
             font-size: 12px;
-            color: rgb(158, 158, 158);
+            color: rgb(144, 164, 174);
             horizontal-alignment: center;
         }
         Text {
             text: "UI framework: Slint (GPLv3)";
             font-size: 11px;
-            color: rgb(190, 190, 190);
+            color: rgb(176, 190, 197);
             horizontal-alignment: center;
         }
         Rectangle { height: 20px; }
