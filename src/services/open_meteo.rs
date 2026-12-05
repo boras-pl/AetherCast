@@ -9,7 +9,7 @@
 
 use crate::models::weather::{
     WeatherCondition, WeatherData, Temperature, condition_to_icon,
-    wmo_code_to_condition, wind_direction_from_angle,
+    wmo_code_to_condition, wmo_code_to_description, wind_direction_from_angle,
 };
 use crate::services::weather_service::{WeatherService, WeatherError};
 use chrono::NaiveDate;
@@ -66,9 +66,15 @@ impl WeatherService for OpenMeteoProvider {
         // Parse current weather
         let current = parse_current(&body)?;
 
-        // Open-Meteo doesn't provide visibility in the daily block, so use the
-        // hourly noon value as a representative visibility for each day.
-        let daily_visibility = noon_visibility(&body.hourly);
+        // Open-Meteo doesn't provide visibility, pressure or humidity in the
+        // daily block; use hourly noon values as daily representatives.
+        let daily_visibility: HashMap<NaiveDate, f32> =
+            noon_values(&body.hourly.time, &body.hourly.visibility)
+                .into_iter()
+                .map(|(date, meters)| (date, meters / 1000.0))
+                .collect();
+        let daily_humidity = noon_values(&body.hourly.time, &body.hourly.relative_humidity_2m);
+        let daily_pressure = noon_values(&body.hourly.time, &body.hourly.pressure_msl);
 
         // Parse daily forecast (skip today index 0, start from tomorrow)
         let daily = &body.daily;
@@ -88,12 +94,12 @@ impl WeatherService for OpenMeteoProvider {
                     max: daily.temperature_2m_max[i],
                     unit: crate::models::weather::TemperatureUnit::Celsius,
                 },
-                pressure: daily.temperature_2m_max[i], // placeholder, will fix
+                pressure: daily_pressure.get(&date).copied().unwrap_or(1013.0),
                 wind_speed: daily.wind_speed_10m_max[i],
                 wind_direction: wind_direction_from_angle(daily.wind_direction_10m_dominant[i]),
-                humidity: 50, // placeholder
+                humidity: daily_humidity.get(&date).copied().unwrap_or(50.0).round() as u8,
                 condition: wmo_code_to_condition(daily.weather_code[i]),
-                description: format!("WMO {}", daily.weather_code[i]),
+                description: wmo_code_to_description(daily.weather_code[i]).to_string(),
                 icon_code: condition_to_icon(&wmo_code_to_condition(daily.weather_code[i])).to_string(),
                 feels_like: daily.apparent_temperature_max[i],
                 uv_index: Some(daily.uv_index_max[i]),
@@ -112,7 +118,10 @@ impl WeatherService for OpenMeteoProvider {
 
         // Use current data for today if daily didn't have it
         let mut today = today_weather.unwrap_or_else(|| current.clone());
-        // Fall back to current visibility if the daily representative value is missing
+        // Current conditions are authoritative for today; the daily values
+        // above are midday hourly representatives
+        today.pressure = current.pressure;
+        today.humidity = current.humidity;
         if today.visibility.is_none() {
             today.visibility = current.visibility;
         }
@@ -158,7 +167,7 @@ fn parse_current(body: &OpenMeteoResponse) -> Result<WeatherData, WeatherError> 
         wind_direction: wind_direction_from_angle(current.wind_direction_10m),
         humidity: current.relative_humidity_2m as u8,
         condition: wmo_code_to_condition(current.weather_code),
-        description: format!("WMO {}", current.weather_code),
+        description: wmo_code_to_description(current.weather_code).to_string(),
         icon_code: condition_to_icon(&wmo_code_to_condition(current.weather_code)).to_string(),
         feels_like: current.apparent_temperature,
         uv_index: Some(current.uv_index),
@@ -207,19 +216,22 @@ struct DailyWeather {
 struct HourlyWeather {
     time: Vec<String>,
     visibility: Vec<f32>, // meters
+    relative_humidity_2m: Vec<f32>,
+    pressure_msl: Vec<f32>, // hPa
 }
 
-/// Extract a representative visibility (km) per day from hourly data:
-/// the value at noon (12:00) for each date.
-fn noon_visibility(hourly: &HourlyWeather) -> HashMap<NaiveDate, f32> {
+/// Extract the noon (12:00) value per day from hourly data.
+/// Open-Meteo doesn't provide visibility, pressure or humidity in the
+/// daily block, so midday hourly values serve as daily representatives.
+fn noon_values(times: &[String], values: &[f32]) -> HashMap<NaiveDate, f32> {
     let mut map = HashMap::new();
-    for (i, t) in hourly.time.iter().enumerate() {
+    for (i, t) in times.iter().enumerate() {
         let Some((date_str, hour)) = t.split_once('T') else { continue };
         if !hour.starts_with("12") {
             continue;
         }
-        if let (Ok(date), Some(&vis)) = (date_str.parse::<NaiveDate>(), hourly.visibility.get(i)) {
-            map.insert(date, vis / 1000.0);
+        if let (Ok(date), Some(&v)) = (date_str.parse::<NaiveDate>(), values.get(i)) {
+            map.insert(date, v);
         }
     }
     map
