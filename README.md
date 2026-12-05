@@ -15,7 +15,7 @@ AetherCast (from *aether* — the clear upper sky) is a lightweight desktop weat
 ### Features
 
 - **Today & Tomorrow** — temperature, feels-like, pressure, wind, humidity, UV index, visibility, precipitation
-- **7-Day Forecast** — scrollable list of daily cards with min/max temps and conditions
+- **Multi-day forecast** — scrollable list of daily cards with min/max temps and conditions; the day count is dynamic and follows the provider's horizon (mock: 7, Open-Meteo: up to 15)
 - **About** — tech stack, data providers, credits
 - **Multi-provider resilience** — Open-Meteo, wttr.in, OpenWeatherMap, WeatherAPI.com, Visual Crossing, plus offline mock
 - **Configurable** — city coordinates, preferred provider, log level — all in a TOML config file
@@ -43,7 +43,7 @@ AetherCast (from *aether* — the clear upper sky) is a lightweight desktop weat
 ![Today tab](screenshots/today.png)
 ![Tomorrow tab](screenshots/tomorrow.png)
 
-### 7-Day Forecast
+### Multi-day Forecast
 
 ![Week tab](screenshots/week.png)
 

@@ -157,7 +157,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tracing::info!(
         app = config.app.name,
-        version = config.app.version,
+        version = env!("CARGO_PKG_VERSION"),
         city = config.location.city,
         latitude = config.location.latitude,
         longitude = config.location.longitude,
@@ -167,6 +167,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create the Slint UI
     let app = AppWindow::new()?;
+    app.set_app_version(env!("CARGO_PKG_VERSION").into());
 
     // Set initial loading state
     app.set_loading(true);

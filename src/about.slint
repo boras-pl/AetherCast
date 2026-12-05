@@ -44,6 +44,7 @@ component SectionTitle inherits Rectangle {
 }
 
 export component AboutTab inherits Rectangle {
+    in property<string> app-version;
     preferred-width: 0;
     vertical-stretch: 1;
     background: @linear-gradient(180deg, #F6F9FC 0%, #EAF0F7 100%);
@@ -98,7 +99,7 @@ export component AboutTab inherits Rectangle {
                     vertical-stretch: 0;
                 }
                 Text {
-                    text: "Version 0.1.0";
+                    text: "Version " + app-version;
                     font-size: 13px;
                     color: rgb(144, 164, 174);
                     vertical-stretch: 0;

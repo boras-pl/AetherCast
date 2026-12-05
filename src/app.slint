@@ -21,6 +21,10 @@ export component AppWindow inherits Window {
     in-out property<bool> loading: false;
     in-out property<string> error-message: "";
 
+    // Binary version (CARGO_PKG_VERSION), set from Rust so the header chip
+    // and About tab never drift from the released tag
+    in property<string> app-version;
+
     preferred-width: 550px;
     preferred-height: 700px;
     // Min == preferred: Slint auto-follows content preferred size until the
@@ -97,7 +101,7 @@ export component AppWindow inherits Window {
                     border-color: rgba(255, 255, 255, 0.25);
 
                     Text {
-                        text: "v0.1.0";
+                        text: "v" + app-version;
                         font-size: 12px;
                         color: white;
                         opacity: 0.85;
@@ -240,7 +244,9 @@ export component AppWindow inherits Window {
             if active-tab == 0 : TodayTab { data: today-weather; }
             if active-tab == 1 : TomorrowTab { data: tomorrow-weather; }
             if active-tab == 2 : WeekTab { week-data: week-weather; }
-            if active-tab == 3 : AboutTab { }
+            if active-tab == 3 : AboutTab {
+                app-version: root.app-version;
+            }
         }
     }
 
