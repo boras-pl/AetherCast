@@ -32,13 +32,13 @@ export component AppWindow inherits Window {
 
         // Header
         Rectangle {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 16px;
-            padding-bottom: 16px;
             background: rgb(33, 150, 243);
 
             HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 16px;
+                padding-bottom: 16px;
                 spacing: 12px;
 
                 Text {
@@ -82,11 +82,11 @@ export component AppWindow inherits Window {
 
         // Tab Bar
         Rectangle {
-            padding-left: 8px;
-            padding-right: 8px;
             background: rgb(255, 255, 255);
 
             HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
                 spacing: 0;
 
                 TabButton {
@@ -115,17 +115,22 @@ export component AppWindow inherits Window {
         // Error Banner
         Rectangle {
             visible: error-message != "";
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 8px;
-            padding-bottom: 8px;
             background: rgb(255, 235, 238);
 
-            Text {
-                text: "\u{26A0}  " + error-message;
-                color: rgb(198, 40, 40);
-                font-size: 13px;
-                wrap: TextWrap.word-wrap;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+
+                Text {
+                    text: "\u{26A0}  " + error-message;
+                    color: rgb(198, 40, 40);
+                    font-size: 13px;
+                    wrap: TextWrap.word-wrap;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
             }
         }
 
@@ -137,27 +142,25 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 alignment: LayoutAlignment.center;
                 horizontal-stretch: 1;
+                spacing: 12px;
                 LoadingSpinner { preferred-width: 48px; preferred-height: 48px; }
                 Text {
                     text: "Loading weather data...";
                     font-size: 14px;
                     color: rgb(117, 117, 117);
-                    padding-left: 12px;
                 }
             }
         }
 
-        // Tab Content
+        // Tab Content — stable `if` conditional elements; false branches
+        // are removed from the layout entirely (no leftover space)
         VerticalLayout {
             vertical-stretch: 1;
 
-            match active-tab {
-                0: TodayTab { data: today-weather; }
-                1: TomorrowTab { data: tomorrow-weather; }
-                2: WeekTab { week-data: week-weather; }
-                3: AboutTab { }
-                *: { }
-            }
+            if active-tab == 0 : TodayTab { data: today-weather; }
+            if active-tab == 1 : TomorrowTab { data: tomorrow-weather; }
+            if active-tab == 2 : WeekTab { week-data: week-weather; }
+            if active-tab == 3 : AboutTab { }
         }
     }
 

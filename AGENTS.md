@@ -14,7 +14,7 @@ Single binary, no workspace. Slint UI files live directly in `src/`.
 ```
 src/
 ├── main.rs                 # Entry point, provider chain, Slint bindings
-├── app.slint               # Main window: header, tab bar, match-based tab switching
+├── app.slint               # Main window: header, tab bar, if-based tab switching
 ├── today.slint             # Today tab (Rectangle → VerticalLayout)
 ├── tomorrow.slint          # Tomorrow tab (inherits TodayTab)
 ├── week.slint              # Week tab (Rectangle → VerticalLayout → ListView)
@@ -27,14 +27,14 @@ src/
 └── services/               # 5 weather providers + mock (fallback chain in main.rs)
 ```
 
-Tab switching uses `match active-tab` (experimental Slint feature). `build.rs` sets `SLINT_ENABLE_EXPERIMENTAL_FEATURES=1`.
+Tab switching uses `if` conditional elements (stable Slint feature) — false branches are removed from the layout entirely, so no leftover space.
 
 ## Slint Gotchas (High Cost When Missed)
 
-- **`match` is experimental** — `build.rs` must set `SLINT_ENABLE_EXPERIMENTAL_FEATURES=1`, or compilation fails.
+- **Avoid experimental Slint features** (`match`, `interfaces`) — they need `SLINT_ENABLE_EXPERIMENTAL_FEATURES=1` and carry no stability guarantees; stable `if` conditionals cover tab switching.
 - **Never use `vertical-stretch: 1` on the inner `VerticalLayout` of a `ScrollView`** — it pins content to the viewport, removing scroll.
 - **Never use `preferred-height: 0` on a `ScrollView` or its parent component** — collapses the entire scrollable area. Use `vertical-stretch: 1` alone.
-- **`visible: false` still consumes layout space** — use `match` for tab content, not per-child `visible:` bindings.
+- **`visible: false` still consumes layout space** — use `if` conditional elements for tab content, not per-child `visible:` bindings.
 - **`for` loops use `:` not `{}`** — `for day in week-data : Rectangle { ... }`
 - **`if` elements use `:` not `{}`** — `if subtitle != "" : Text { text: subtitle; }`
 - **Array types use `[Type]`** — not `<Type>`.
@@ -64,7 +64,7 @@ Tab switching uses `match active-tab` (experimental Slint feature). `build.rs` s
 | toml | 1 | TOML 1.1 spec |
 | dirs | 7 | |
 | thiserror | 1 | Direct dep pinned to 1.x; transitive deps split between 1.x and 2.x (both coexist in Cargo.lock) |
-| Rust edition | 2024 | `build.rs` uses `unsafe {}` for `std::env::set_var` |
+| Rust edition | 2024 | |
 
 ## Provider Fallback Chain
 
