@@ -5,6 +5,8 @@
 //!
 //! A desktop weather application with Slint UI and multi-provider weather APIs.
 
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod config;
 mod logging;
 mod models;
