@@ -22,9 +22,9 @@ src/
 ├── shared.slint            # WeatherIcon, InfoCard, HumidityBar, TabButton, LoadingSpinner
 ├── weather-data.slint      # export struct WeatherData (shared type)
 ├── config/                 # TOML config loading (~/.config/AetherCast/)
-├── logging/                # tracing-subscriber setup (logs → ~/.local/share/AetherCast/)
+├── logging/                # tracing-subscriber setup (console + file logs → ~/.local/share/AetherCast/app/app.log)
 ├── models/weather.rs       # Rust data models
-└── services/               # 6 weather providers + mock (fallback chain in main.rs)
+└── services/               # 5 weather providers + mock (fallback chain in main.rs)
 ```
 
 Tab switching uses `match active-tab` (experimental Slint feature). `build.rs` sets `SLINT_ENABLE_EXPERIMENTAL_FEATURES=1`.
@@ -43,7 +43,7 @@ Tab switching uses `match active-tab` (experimental Slint feature). `build.rs` s
 - **`in property`** for externally-settable properties; plain `property` is internal only.
 - **`ListView` for `for` loops**, `ScrollView` for general scrollable content.
 - **Struct fields with hyphens** (`temp-min`) become snake_case in Rust (`temp_min`).
-- **Only layout elements accept `padding`** — not `Rectangle`.
+- **`padding` only works on layout elements** — on a `Rectangle` it compiles but is silently ignored (slint-build warns "padding only has effect on layout elements"); put padding on an inner layout instead.
 
 ## Rust + Slint Integration
 
@@ -63,7 +63,7 @@ Tab switching uses `match active-tab` (experimental Slint feature). `build.rs` s
 | reqwest | 0.13 | `rustls` feature (not `rustls-tls`) |
 | toml | 1 | TOML 1.1 spec |
 | dirs | 7 | |
-| thiserror | 1 | Constraint "2" fails (transitive deps pull 1.x) |
+| thiserror | 1 | Direct dep pinned to 1.x; transitive deps split between 1.x and 2.x (both coexist in Cargo.lock) |
 | Rust edition | 2024 | `build.rs` uses `unsafe {}` for `std::env::set_var` |
 
 ## Provider Fallback Chain
@@ -72,6 +72,10 @@ Tab switching uses `match active-tab` (experimental Slint feature). `build.rs` s
 
 ## What's Not Done
 
-- No tests (only `tempfile` in dev-dependencies).
-- No CI configuration.
+- Test coverage is minimal: only 2 unit tests in `config/app_config.rs` (`tempfile` is the only dev-dependency).
 - No `.desktop` file for Linux desktop integration.
+- Dead `padding` declarations on `Rectangle` in `app.slint` / `shared.slint` — ignored by Slint, produce build warnings.
+
+## CI
+
+`.github/workflows/release.yml` — GitHub Actions release workflow (ubuntu-26.04 runner).
