@@ -14,6 +14,7 @@ use crate::models::weather::{
 use crate::services::weather_service::{WeatherService, WeatherError};
 use chrono::NaiveDate;
 use serde::Deserialize;
+use std::collections::HashMap;
 
 pub struct OpenMeteoProvider {
     client: reqwest::Client,
@@ -46,7 +47,7 @@ impl WeatherService for OpenMeteoProvider {
 
         // Build URL for daily + hourly forecast
         let url = format!(
-            "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,visibility&timezone=auto&forecast_days=8",
+            "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant,uv_index_max&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,visibility&timezone=auto&forecast_days=8",
             lat, lon
         );
 
@@ -64,6 +65,10 @@ impl WeatherService for OpenMeteoProvider {
 
         // Parse current weather
         let current = parse_current(&body)?;
+
+        // Open-Meteo doesn't provide visibility in the daily block, so use the
+        // hourly noon value as a representative visibility for each day.
+        let daily_visibility = noon_visibility(&body.hourly);
 
         // Parse daily forecast (skip today index 0, start from tomorrow)
         let daily = &body.daily;
@@ -91,9 +96,9 @@ impl WeatherService for OpenMeteoProvider {
                 description: format!("WMO {}", daily.weather_code[i]),
                 icon_code: condition_to_icon(&wmo_code_to_condition(daily.weather_code[i])).to_string(),
                 feels_like: daily.apparent_temperature_max[i],
-                uv_index: None,
+                uv_index: Some(daily.uv_index_max[i]),
                 precipitation: daily.precipitation_sum[i],
-                visibility: None,
+                visibility: daily_visibility.get(&date).copied(),
             };
 
             if date == today {
@@ -106,7 +111,11 @@ impl WeatherService for OpenMeteoProvider {
         }
 
         // Use current data for today if daily didn't have it
-        let today = today_weather.unwrap_or(current);
+        let mut today = today_weather.unwrap_or_else(|| current.clone());
+        // Fall back to current visibility if the daily representative value is missing
+        if today.visibility.is_none() {
+            today.visibility = current.visibility;
+        }
         let tomorrow = tomorrow_weather.unwrap_or_else(|| {
             // Generate tomorrow from weekly if available
             weekly.first().cloned().unwrap_or_else(|| WeatherData {
@@ -152,9 +161,9 @@ fn parse_current(body: &OpenMeteoResponse) -> Result<WeatherData, WeatherError> 
         description: format!("WMO {}", current.weather_code),
         icon_code: condition_to_icon(&wmo_code_to_condition(current.weather_code)).to_string(),
         feels_like: current.apparent_temperature,
-        uv_index: None,
+        uv_index: Some(current.uv_index),
         precipitation: current.precipitation,
-        visibility: None,
+        visibility: Some(current.visibility / 1000.0), // API returns meters
     })
 }
 
@@ -162,6 +171,7 @@ fn parse_current(body: &OpenMeteoResponse) -> Result<WeatherData, WeatherError> 
 struct OpenMeteoResponse {
     current: CurrentWeather,
     daily: DailyWeather,
+    hourly: HourlyWeather,
 }
 
 #[derive(Debug, Deserialize)]
@@ -175,6 +185,8 @@ struct CurrentWeather {
     wind_speed_10m: f32,
     wind_direction_10m: f32,
     wind_gusts_10m: f32,
+    uv_index: f32,
+    visibility: f32, // meters
 }
 
 #[derive(Debug, Deserialize)]
@@ -188,4 +200,27 @@ struct DailyWeather {
     precipitation_sum: Vec<f32>,
     wind_speed_10m_max: Vec<f32>,
     wind_direction_10m_dominant: Vec<f32>,
+    uv_index_max: Vec<f32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct HourlyWeather {
+    time: Vec<String>,
+    visibility: Vec<f32>, // meters
+}
+
+/// Extract a representative visibility (km) per day from hourly data:
+/// the value at noon (12:00) for each date.
+fn noon_visibility(hourly: &HourlyWeather) -> HashMap<NaiveDate, f32> {
+    let mut map = HashMap::new();
+    for (i, t) in hourly.time.iter().enumerate() {
+        let Some((date_str, hour)) = t.split_once('T') else { continue };
+        if !hour.starts_with("12") {
+            continue;
+        }
+        if let (Ok(date), Some(&vis)) = (date_str.parse::<NaiveDate>(), hourly.visibility.get(i)) {
+            map.insert(date, vis / 1000.0);
+        }
+    }
+    map
 }
